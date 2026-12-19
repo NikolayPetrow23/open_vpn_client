@@ -1,0 +1,13 @@
+[package]
+name = "core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+sysproxy = "0.3"
+anyhow = "1.0.105"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["raw_value"] }
+url = "2.5.9"
+urlencoding = "2.1.3"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
