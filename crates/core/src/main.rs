@@ -1,15 +1,13 @@
-mod xray;
+mod app;
+mod builder;
+mod db;
 mod error;
+mod http;
+mod manager;
+mod models;
 mod parser;
 mod proxy;
-mod manager;
-mod db;
 mod utils;
-mod app;
-mod models;
-mod builder;
-mod http;
+mod xray;
 
-fn main() {
-    
-}
+fn main() {}

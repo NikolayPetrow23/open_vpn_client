@@ -1,5 +1,5 @@
-use sysproxy::Sysproxy;
 use anyhow::{self, Context};
+use sysproxy::Sysproxy;
 
 use crate::manager::ProxyControl;
 
@@ -29,12 +29,13 @@ impl Default for Proxy {
 impl ProxyControl for Proxy {
     fn start(&mut self, sys_proxy_port: u16) -> anyhow::Result<()> {
         if self.sys_proxy.enable && self.sys_proxy.port == sys_proxy_port {
-            return Ok(())
+            return Ok(());
         }
         let mut candidate = self.sys_proxy.clone();
         candidate.enable = true;
         candidate.port = sys_proxy_port;
-        candidate.set_system_proxy()
+        candidate
+            .set_system_proxy()
             .with_context(|| format!("failed to set system proxy on port {}", sys_proxy_port))?;
         self.sys_proxy = candidate;
         Ok(())
@@ -42,13 +43,17 @@ impl ProxyControl for Proxy {
 
     fn stop(&mut self) -> anyhow::Result<()> {
         if !self.sys_proxy.enable && self.sys_proxy.port == 0 {
-            return Ok(())
+            return Ok(());
         }
         let mut candidate = self.sys_proxy.clone();
         candidate.enable = false;
         candidate.port = 0;
-        candidate.set_system_proxy()
-            .with_context(|| format!("failed to unset system proxy on port {}", self.sys_proxy.port))?;
+        candidate.set_system_proxy().with_context(|| {
+            format!(
+                "failed to unset system proxy on port {}",
+                self.sys_proxy.port
+            )
+        })?;
         self.sys_proxy = candidate;
         Ok(())
     }

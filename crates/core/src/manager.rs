@@ -1,5 +1,5 @@
-use std::path;
 use anyhow::{self};
+use std::path;
 
 pub trait ProxyControl {
     fn start(&mut self, sys_proxy_port: u16) -> anyhow::Result<()>;
@@ -13,18 +13,19 @@ pub trait XrayControl {
 
 pub struct VpnManager<P: ProxyControl, X: XrayControl> {
     proxy: P,
-    xray:  X,
+    xray: X,
 }
 
 impl<P, X> VpnManager<P, X>
-    where
-        P: ProxyControl,
-        X: XrayControl,
+where
+    P: ProxyControl,
+    X: XrayControl,
 {
     pub fn connect(&mut self, path_config_file: &path::Path, port: u16) -> anyhow::Result<()> {
         self.xray.start(path_config_file)?;
-        self.proxy.start(port)
-            .inspect_err(|_| {let _ = self.xray.stop();})?;
+        self.proxy.start(port).inspect_err(|_| {
+            let _ = self.xray.stop();
+        })?;
         Ok(())
     }
 
@@ -37,14 +38,14 @@ impl<P, X> VpnManager<P, X>
     }
 
     pub fn new(p: P, x: X) -> Self {
-        Self{proxy: p, xray: x}
+        Self { proxy: p, xray: x }
     }
 }
 
-impl<P, X>  Drop for VpnManager<P, X>
-    where
-        P: ProxyControl,
-        X: XrayControl,
+impl<P, X> Drop for VpnManager<P, X>
+where
+    P: ProxyControl,
+    X: XrayControl,
 {
     fn drop(&mut self) {
         let _ = self.disconnect();
