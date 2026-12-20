@@ -1,9 +1,9 @@
-use std::io::{self, BufReader, Read, BufRead};
-use std::path::{PathBuf, Path};
-use std::process::{Child, Stdio, Command};
+use anyhow::{self, Context};
+use std::io::{self, BufRead, BufReader, Read};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::SyncSender;
 use std::thread;
-use anyhow::{self, Context};
 
 use crate::manager::XrayControl;
 
@@ -13,41 +13,46 @@ pub enum LogLine {
 }
 
 pub struct Xray {
-    child:    Option<Child>,
-    tx:       SyncSender<LogLine>,
+    child: Option<Child>,
+    tx: SyncSender<LogLine>,
     bin_path: PathBuf,
 }
 
 impl Xray {
     fn get_current_path_file() -> Result<PathBuf, io::Error> {
-         std::env::current_exe()?
+        std::env::current_exe()?
             .parent()
             .map(|dir| dir.join("bin").join("xray"))
             .filter(|p| p.exists())
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "xray binary not found in bin directory"))
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::NotFound,
+                    "xray binary not found in bin directory",
+                )
+            })
     }
 
     fn is_running(&mut self) -> anyhow::Result<bool> {
         let Some(child) = &mut self.child else {
-            return Ok(false)
+            return Ok(false);
         };
         if child.try_wait()?.is_some() {
             self.child = None;
-            return Ok(false)
+            return Ok(false);
         };
         Ok(true)
     }
 
-    fn spawn_log_reader<R, F> (pipe: R, tx: SyncSender<LogLine>, wrap: F)
+    fn spawn_log_reader<R, F>(pipe: R, tx: SyncSender<LogLine>, wrap: F)
     where
         R: Read + Send + 'static,
-        F: Fn(String) -> LogLine + Send +'static,
+        F: Fn(String) -> LogLine + Send + 'static,
     {
         thread::spawn(move || {
             let reader = BufReader::new(pipe);
             for line in reader.lines().map_while(Result::ok) {
                 if tx.send(wrap(line)).is_err() {
-                    break
+                    break;
                 }
             }
         });
@@ -55,14 +60,18 @@ impl Xray {
 
     pub fn new(tx: SyncSender<LogLine>) -> anyhow::Result<Self> {
         let bin_path = Self::get_current_path_file()?;
-        Ok(Self{child: None, tx, bin_path})
+        Ok(Self {
+            child: None,
+            tx,
+            bin_path,
+        })
     }
 }
 
 impl XrayControl for Xray {
     fn start(&mut self, path_config_file: &Path) -> anyhow::Result<()> {
         if self.is_running()? {
-            return Ok(())
+            return Ok(());
         }
         let mut child = Command::new(&self.bin_path)
             .arg("run")
@@ -84,10 +93,10 @@ impl XrayControl for Xray {
 
     fn stop(&mut self) -> anyhow::Result<()> {
         let Some(mut child) = self.child.take() else {
-            return Ok(())
+            return Ok(());
         };
         if child.try_wait()?.is_some() {
-            return Ok(())
+            return Ok(());
         }
         let _ = child.kill();
         child.wait()?;

@@ -1,7 +1,5 @@
 // TODO реализовать функцию проверки занятого порта!
 
-
-
 // ERROR
 // use std::io;
 // use thiserror::Error;

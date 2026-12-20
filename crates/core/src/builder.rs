@@ -1,17 +1,16 @@
 use anyhow::Context;
-use serde_json::{self, json, Value};
+use serde_json::{self, Value, json};
 use url::Url;
 
 pub enum ConfigBuilder {}
 
 impl ConfigBuilder {
     pub fn build_config(raw_link: &str, port_proxy: u16) -> anyhow::Result<String> {
-        let parsed = Url::parse(raw_link)
-            .context("url has an invalid format")?;
+        let parsed = Url::parse(raw_link).context("url has an invalid format")?;
         match parsed.scheme() {
             "vless" => Self::build_vless(&parsed, port_proxy),
             "hysteria" | "hy2" | "hysteria2" => Self::build_hysteria(&parsed, port_proxy),
-            _ => anyhow::bail!("unsupported protocol scheme: {}", parsed.scheme())
+            _ => anyhow::bail!("unsupported protocol scheme: {}", parsed.scheme()),
         }
     }
 
@@ -19,7 +18,8 @@ impl ConfigBuilder {
         let vp = VlessParams::from_url(link)?;
         let outbound = vp.build_outbound();
         let full_config_value = ConfigTemplates::wrap_full_config(outbound, port_proxy);
-        let config_string = serde_json::to_string_pretty(&full_config_value).context("failed to serialize Xray configuration to JSON")?;
+        let config_string = serde_json::to_string_pretty(&full_config_value)
+            .context("failed to serialize Xray configuration to JSON")?;
         Ok(config_string)
     }
 
@@ -27,7 +27,8 @@ impl ConfigBuilder {
         let hp = HysteriaParams::from_url(link)?;
         let outbound = hp.build_outbound();
         let full_config_value = ConfigTemplates::wrap_full_config(outbound, port_proxy);
-        let config_string = serde_json::to_string_pretty(&full_config_value).context("failed to serialize Xray configuration to JSON")?;
+        let config_string = serde_json::to_string_pretty(&full_config_value)
+            .context("failed to serialize Xray configuration to JSON")?;
         Ok(config_string)
     }
 }
@@ -84,30 +85,32 @@ impl ConfigTemplates {
 }
 
 struct VlessParams {
-    id:           String,
-    address:      String,
-    port:         u16,
-    encryption:   String,
-    flow:         String,
-    security:     String,
-    server_name:  String,
-    fingerprint:  String,
-    public_key:   String,
-    short_id:     String,
-    transport:    String,
-    spider_x:     String,
-    alpn:         String,
+    id: String,
+    address: String,
+    port: u16,
+    encryption: String,
+    flow: String,
+    security: String,
+    server_name: String,
+    fingerprint: String,
+    public_key: String,
+    short_id: String,
+    transport: String,
+    spider_x: String,
+    alpn: String,
     service_name: String,
-    host:         String,
-    path:         String,
-    mode:         String,
+    host: String,
+    path: String,
+    mode: String,
 }
 
 impl VlessParams {
-    fn from_url(link: &Url) -> anyhow::Result<Self>{
+    fn from_url(link: &Url) -> anyhow::Result<Self> {
         let id = link.username();
         anyhow::ensure!(!id.is_empty(), "missing user UUID in VLESS link");
-        let address = link.host_str().context("missing server address in VLESS link")?;
+        let address = link
+            .host_str()
+            .context("missing server address in VLESS link")?;
         let port = link.port().context("missing server port in VLESS link")?;
         let mut encryption = String::from("none");
         let mut flow = String::new();
@@ -139,18 +142,27 @@ impl VlessParams {
                 b"host" => host = value.into_owned(),
                 b"path" => path = value.into_owned(),
                 b"mode" => mode = value.into_owned(),
-                _ => {},
+                _ => {}
             }
         }
         if security == "reality" {
-            anyhow::ensure!(!public_key.is_empty(), "missing public key (pbk) in VLESS REALITY link");
-            anyhow::ensure!(!server_name.is_empty(), "missing server name (sni) in VLESS REALITY link");
+            anyhow::ensure!(
+                !public_key.is_empty(),
+                "missing public key (pbk) in VLESS REALITY link"
+            );
+            anyhow::ensure!(
+                !server_name.is_empty(),
+                "missing server name (sni) in VLESS REALITY link"
+            );
         }
         if transport != "tcp" {
             flow.clear()
         }
         if transport == "grpc" {
-            anyhow::ensure!(!service_name.is_empty(), "missing serviceName in VLESS gRPC link");
+            anyhow::ensure!(
+                !service_name.is_empty(),
+                "missing serviceName in VLESS gRPC link"
+            );
         }
         Ok(Self {
             id: id.to_string(),
@@ -195,21 +207,27 @@ impl VlessParams {
             })
         }
         match self.transport.as_str() {
-            "ws" => stream_settings["wsSettings"] = json!({
-                "path": if !self.path.is_empty() { self.path.as_str() } else { "/" },
-                "headers": {
-                    "Host": if !self.host.is_empty() { self.host.as_str() } else { "" },
-                },
-            }),
-            "grpc" => stream_settings["grpcSettings"] = json!({
-                "serviceName": self.service_name,
-                "multiMode": self.mode == "multi",
-            }),
-            "xhttp" => stream_settings["xhttpSettings"] = json!({
-                "host": if !self.host.is_empty() { self.host.as_str() } else { "" },
-                "path": if !self.path.is_empty() { self.path.as_str() } else { "/" },
-            }),
-            "tcp" | _ => {},
+            "ws" => {
+                stream_settings["wsSettings"] = json!({
+                    "path": if !self.path.is_empty() { self.path.as_str() } else { "/" },
+                    "headers": {
+                        "Host": if !self.host.is_empty() { self.host.as_str() } else { "" },
+                    },
+                })
+            }
+            "grpc" => {
+                stream_settings["grpcSettings"] = json!({
+                    "serviceName": self.service_name,
+                    "multiMode": self.mode == "multi",
+                })
+            }
+            "xhttp" => {
+                stream_settings["xhttpSettings"] = json!({
+                    "host": if !self.host.is_empty() { self.host.as_str() } else { "" },
+                    "path": if !self.path.is_empty() { self.path.as_str() } else { "/" },
+                })
+            }
+            "tcp" | _ => {}
         }
         stream_settings
     }
@@ -239,23 +257,32 @@ impl VlessParams {
 }
 
 struct HysteriaParams {
-    password:         String,
-    address:          String,
-    port:             u16,
-    server_name:      String,
-    obfuscation:      String,
+    password: String,
+    address: String,
+    port: u16,
+    server_name: String,
+    obfuscation: String,
     obfuscation_pass: String,
-    insecure:         bool,
-    upmbps:           String,
-    downmbps:         String,
+    insecure: bool,
+    upmbps: String,
+    downmbps: String,
 }
 
 impl HysteriaParams {
     fn from_url(link: &Url) -> anyhow::Result<Self> {
         let username = link.username();
-        anyhow::ensure!(!username.is_empty(), "missing user password in Hysteria link");
-        let auth = if let Some(password) = link.password() { format!("{}:{}", username, password) } else { username.to_string() };
-        let address = link.host_str().context("missing server address in Hysteria link")?;
+        anyhow::ensure!(
+            !username.is_empty(),
+            "missing user password in Hysteria link"
+        );
+        let auth = if let Some(password) = link.password() {
+            format!("{}:{}", username, password)
+        } else {
+            username.to_string()
+        };
+        let address = link
+            .host_str()
+            .context("missing server address in Hysteria link")?;
         let port = link.port().unwrap_or(443);
         let mut server_name = String::new();
         let mut obfuscation = String::new();
@@ -271,11 +298,14 @@ impl HysteriaParams {
                 b"insecure" => insecure = value.into_owned(),
                 b"upmbps" => upmbps = value.into_owned(),
                 b"downmbps" => downmbps = value.into_owned(),
-                _ => {},
+                _ => {}
             }
         }
         if obfuscation == "salamander" {
-            anyhow::ensure!(!obfuscation_pass.is_empty(), "missing obfs-password for salamander");
+            anyhow::ensure!(
+                !obfuscation_pass.is_empty(),
+                "missing obfs-password for salamander"
+            );
         }
         Ok(Self {
             password: auth,
